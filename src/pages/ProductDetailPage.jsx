@@ -7,19 +7,18 @@ import { ToastContext } from '../components/layout/Layout'
 import Spinner from '../components/ui/Spinner'
 
 export default function ProductDetailPage() {
-  const { id }    = useParams()
-  const navigate  = useNavigate()
+  const { id }      = useParams()
+  const navigate    = useNavigate()
   const [product, setProduct]   = useState(null)
   const [category, setCategory] = useState(null)
   const [qty, setQty]           = useState(1)
   const [loading, setLoading]   = useState(true)
   const [adding, setAdding]     = useState(false)
 
-  const addItem = useCartStore((s) => s.addItem)
-  const token   = useAuthStore((s) => s.token)
+  const addItem    = useCartStore((s) => s.addItem)
+  const isLoggedIn = useAuthStore((s) => s.isLoggedIn)
 
   useEffect(() => {
-    if (!id) return
     setLoading(true)
     getProduct(id)
       .then(async ({ data }) => {
@@ -34,7 +33,7 @@ export default function ProductDetailPage() {
   }, [id])
 
   const handleAddToCart = async () => {
-    if (!token) { navigate('/login'); return }
+    if (!isLoggedIn()) { navigate('/login'); return }
     setAdding(true)
     try {
       await addItem(product.id, qty)
@@ -47,7 +46,6 @@ export default function ProductDetailPage() {
   }
 
   if (loading) return <Spinner fullPage />
-  if (!product) return null
 
   return (
     <div className="page-enter">
@@ -71,6 +69,7 @@ export default function ProductDetailPage() {
           )}
           <h2 className="fw-bold mb-1">{product.name}</h2>
           <p className="text-muted mb-3">{product.description}</p>
+
           <h3 className="text-primary fw-bold mb-3">₹{product.price.toLocaleString()}</h3>
 
           {product.stock > 0 ? (
@@ -95,7 +94,7 @@ export default function ProductDetailPage() {
                   {adding ? <Spinner /> : <><i className="bi bi-cart-plus me-2" />Add to Cart</>}
                 </button>
                 <button className="btn btn-outline-primary px-4" onClick={async () => {
-                  if (!token) { navigate('/login'); return }
+                  if (!isLoggedIn()) { navigate('/login'); return }
                   await handleAddToCart()
                   navigate('/cart')
                 }}>

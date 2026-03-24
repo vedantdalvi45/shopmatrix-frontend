@@ -1,83 +1,118 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { getProducts, getCategories, getProductsByCategory } from '../services/productService'
-import ProductGrid from '../components/product/ProductGrid'
+import { useParams, useNavigate } from 'react-router-dom'
+import { getProduct, getCategories } from '../services/productService'
+import { useCartStore } from '../store/cartStore'
+import { useAuthStore } from '../store/authStore'
+import { ToastContext } from '../components/layout/Layout'
+import Spinner from '../components/ui/Spinner'
 
-export default function ProductsPage() {
-  const [products, setProducts]     = useState([])
-  const [categories, setCategories] = useState([])
-  const [loading, setLoading]       = useState(true)
-  const [search, setSearch]         = useState('')
-  const [searchParams, setSearchParams] = useSearchParams()
+export default function ProductDetailPage() {
+  const { id }      = useParams()
+  const navigate    = useNavigate()
+  const [product, setProduct]   = useState(null)
+  const [category, setCategory] = useState(null)
+  const [qty, setQty]           = useState(1)
+  const [loading, setLoading]   = useState(true)
+  const [adding, setAdding]     = useState(false)
 
-  const activeCat = searchParams.get('category') || ''
-
-  useEffect(() => {
-    getCategories().then(({ data }) => setCategories(data)).catch(() => {})
-  }, [])
+  const addItem    = useCartStore((s) => s.addItem)
+  const isLoggedIn = useAuthStore((s) => s.isLoggedIn)
 
   useEffect(() => {
     setLoading(true)
-    const req = activeCat ? getProductsByCategory(activeCat) : getProducts()
-    req
-      .then(({ data }) => setProducts(data))
-      .catch(() => setProducts([]))
+    getProduct(id)
+      .then(async ({ data }) => {
+        setProduct(data)
+        if (data.categoryId) {
+          const cats = await getCategories()
+          setCategory(cats.data.find((c) => c.id === data.categoryId) || null)
+        }
+      })
+      .catch(() => navigate('/404'))
       .finally(() => setLoading(false))
-  }, [activeCat])
+  }, [id])
 
-  const filtered = products.filter((p) =>
-    p.name.toLowerCase().includes(search.toLowerCase()) ||
-    p.description?.toLowerCase().includes(search.toLowerCase())
-  )
-
-  const selectCategory = (id) => {
-    setSearch('')
-    if (id) setSearchParams({ category: id })
-    else setSearchParams({})
+  const handleAddToCart = async () => {
+    if (!isLoggedIn()) { navigate('/login'); return }
+    setAdding(true)
+    try {
+      await addItem(product.id, qty)
+      ToastContext.addToast(`"${product.name}" added to cart`, 'success')
+    } catch {
+      ToastContext.addToast('Could not add to cart', 'danger')
+    } finally {
+      setAdding(false)
+    }
   }
+
+  if (loading) return <Spinner fullPage />
 
   return (
     <div className="page-enter">
-      <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-        <h4 className="fw-bold mb-0">
-          {activeCat
-            ? (categories.find((c) => c.id === activeCat)?.name || 'Products')
-            : 'All Products'}
-          {!loading && <span className="text-muted fw-normal fs-6 ms-2">({filtered.length})</span>}
-        </h4>
+      <button className="btn btn-link ps-0 text-muted mb-3" onClick={() => navigate(-1)}>
+        <i className="bi bi-arrow-left me-1" />Back
+      </button>
 
-        {/* Search */}
-        <div className="input-group" style={{ maxWidth: 280 }}>
-          <span className="input-group-text bg-white">
-            <i className="bi bi-search text-muted" />
-          </span>
-          <input
-            className="form-control border-start-0"
-            placeholder="Search products…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+      <div className="row g-4">
+        <div className="col-md-5">
+          <img
+            src={product.imageUrl || 'https://placehold.co/500x400?text=No+Image'}
+            alt={product.name}
+            className="img-fluid rounded-3 shadow-sm w-100"
+            style={{ maxHeight: 380, objectFit: 'cover' }}
+            onError={(e) => { e.target.src = 'https://placehold.co/500x400?text=No+Image' }}
           />
         </div>
-      </div>
+        <div className="col-md-7">
+          {category && (
+            <span className="badge bg-primary-subtle text-primary mb-2">{category.name}</span>
+          )}
+          <h2 className="fw-bold mb-1">{product.name}</h2>
+          <p className="text-muted mb-3">{product.description}</p>
 
-      {/* Category pills */}
-      {categories.length > 0 && (
-        <div className="d-flex flex-wrap gap-2 mb-4">
-          <button
-            className={`btn btn-sm ${!activeCat ? 'btn-primary' : 'btn-outline-secondary'}`}
-            onClick={() => selectCategory('')}
-          >All</button>
-          {categories.map((c) => (
-            <button
-              key={c.id}
-              className={`btn btn-sm ${activeCat === c.id ? 'btn-primary' : 'btn-outline-secondary'}`}
-              onClick={() => selectCategory(c.id)}
-            >{c.name}</button>
-          ))}
+          <h3 className="text-primary fw-bold mb-3">₹{product.price.toLocaleString()}</h3>
+
+          {product.stock > 0 ? (
+            <>
+              <div className="d-flex align-items-center gap-3 mb-4">
+                <label className="fw-semibold small">Qty:</label>
+                <div className="input-group" style={{ width: 130 }}>
+                  <button className="btn btn-outline-secondary" disabled={qty <= 1}
+                    onClick={() => setQty((q) => Math.max(1, q - 1))}>−</button>
+                  <span className="input-group-text px-3">{qty}</span>
+                  <button className="btn btn-outline-secondary" disabled={qty >= product.stock}
+                    onClick={() => setQty((q) => Math.min(product.stock, q + 1))}>+</button>
+                </div>
+                {product.stock < 10 && (
+                  <small className="text-warning">
+                    <i className="bi bi-exclamation-triangle me-1" />Only {product.stock} left
+                  </small>
+                )}
+              </div>
+              <div className="d-flex gap-2">
+                <button className="btn btn-primary px-4" onClick={handleAddToCart} disabled={adding}>
+                  {adding ? <Spinner /> : <><i className="bi bi-cart-plus me-2" />Add to Cart</>}
+                </button>
+                <button className="btn btn-outline-primary px-4" onClick={async () => {
+                  if (!isLoggedIn()) { navigate('/login'); return }
+                  await handleAddToCart()
+                  navigate('/cart')
+                }}>
+                  Buy Now
+                </button>
+              </div>
+            </>
+          ) : (
+            <span className="badge bg-secondary fs-6 px-3 py-2">Out of Stock</span>
+          )}
+
+          <hr className="my-4" />
+          <div className="d-flex gap-4 text-muted small">
+            <span><i className="bi bi-truck me-1" />Free shipping above ₹500</span>
+            <span><i className="bi bi-shield-check me-1" />Secure checkout</span>
+          </div>
         </div>
-      )}
-
-      <ProductGrid products={filtered} loading={loading} />
+      </div>
     </div>
   )
 }

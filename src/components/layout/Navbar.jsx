@@ -3,16 +3,9 @@ import { useAuthStore } from '../../store/authStore'
 import { useCartStore } from '../../store/cartStore'
 
 export default function Navbar() {
-  const token    = useAuthStore((s) => s.token)
-  const username = useAuthStore((s) => s.username)
-  const roles    = useAuthStore((s) => s.roles ?? [])
-  const logout   = useAuthStore((s) => s.logout)
-  const items    = useCartStore((s) => s.items)
-  const navigate = useNavigate()
-
-  const isLoggedIn = !!token
-  const isAdmin    = roles.includes('ROLE_ADMIN')
-  const itemCount  = items.reduce((sum, i) => sum + i.quantity, 0)
+  const { isLoggedIn, isAdmin, logout, username } = useAuthStore()
+  const itemCount = useCartStore((s) => s.itemCount())
+  const navigate  = useNavigate()
 
   const handleLogout = () => {
     logout()
@@ -38,39 +31,33 @@ export default function Navbar() {
             <li className="nav-item">
               <NavLink className="nav-link" to="/products">Products</NavLink>
             </li>
-            {isLoggedIn && (
+            {isLoggedIn() && (
               <li className="nav-item">
                 <NavLink className="nav-link" to="/orders">My Orders</NavLink>
               </li>
             )}
-            {isAdmin && (
+            {isAdmin() && (
               <li className="nav-item dropdown">
                 <a className="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
                   Admin
                 </a>
                 <ul className="dropdown-menu shadow-sm">
-                  <li>
-                    <Link className="dropdown-item" to="/admin/products">
-                      <i className="bi bi-box-seam me-2 text-muted" />Products
-                    </Link>
-                  </li>
-                  <li>
-                    <Link className="dropdown-item" to="/admin/categories">
-                      <i className="bi bi-tags me-2 text-muted" />Categories
-                    </Link>
-                  </li>
-                  <li>
-                    <Link className="dropdown-item" to="/admin/orders">
-                      <i className="bi bi-receipt me-2 text-muted" />Orders
-                    </Link>
-                  </li>
+                  <li><Link className="dropdown-item" to="/admin/products">
+                    <i className="bi bi-box-seam me-2 text-muted" />Products
+                  </Link></li>
+                  <li><Link className="dropdown-item" to="/admin/categories">
+                    <i className="bi bi-tags me-2 text-muted" />Categories
+                  </Link></li>
+                  <li><Link className="dropdown-item" to="/admin/orders">
+                    <i className="bi bi-receipt me-2 text-muted" />Orders
+                  </Link></li>
                 </ul>
               </li>
             )}
           </ul>
 
           <div className="d-flex align-items-center gap-2">
-            {isLoggedIn ? (
+            {isLoggedIn() ? (
               <>
                 <Link to="/cart" className="btn btn-outline-primary position-relative">
                   <i className="bi bi-cart3" />
@@ -86,17 +73,13 @@ export default function Navbar() {
                     <i className="bi bi-person-circle me-1" />{username}
                   </button>
                   <ul className="dropdown-menu dropdown-menu-end shadow-sm">
-                    <li>
-                      <Link className="dropdown-item" to="/profile">
-                        <i className="bi bi-person me-2 text-muted" />Profile
-                      </Link>
-                    </li>
+                    <li><Link className="dropdown-item" to="/profile">
+                      <i className="bi bi-person me-2 text-muted" />Profile
+                    </Link></li>
                     <li><hr className="dropdown-divider" /></li>
-                    <li>
-                      <button className="dropdown-item text-danger" onClick={handleLogout}>
-                        <i className="bi bi-box-arrow-right me-2" />Logout
-                      </button>
-                    </li>
+                    <li><button className="dropdown-item text-danger" onClick={handleLogout}>
+                      <i className="bi bi-box-arrow-right me-2" />Logout
+                    </button></li>
                   </ul>
                 </div>
               </>

@@ -6,13 +6,12 @@ import { ToastContext } from '../layout/Layout'
 import Spinner from '../ui/Spinner'
 
 export default function CartSummary() {
-  const items     = useCartStore((s) => s.items)
-  const clearCart = useCartStore((s) => s.clearCart)
+  const { items, total, clearCart } = useCartStore()
   const [placing, setPlacing] = useState(false)
   const navigate = useNavigate()
 
-  const subtotal   = items.reduce((sum, i) => sum + i.price * i.quantity, 0)
-  const shipping   = subtotal > 500 ? 0 : 49
+  const subtotal  = total()
+  const shipping  = subtotal > 500 ? 0 : 49
   const grandTotal = subtotal + shipping
 
   const handlePlaceOrder = async () => {
@@ -59,7 +58,9 @@ export default function CartSummary() {
           disabled={!items.length || placing}
           onClick={handlePlaceOrder}
         >
-          {placing ? <Spinner /> : <><i className="bi bi-bag-check me-2" />Place Order</>}
+          {placing ? <Spinner /> : (
+            <><i className="bi bi-bag-check me-2" />Place Order</>
+          )}
         </button>
       </div>
     </div>

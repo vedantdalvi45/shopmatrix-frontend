@@ -4,13 +4,16 @@ import { useAuthStore } from '../../store/authStore'
 import { ToastContext } from '../layout/Layout'
 
 export default function ProductCard({ product }) {
-  const navigate = useNavigate()
-  const addItem  = useCartStore((s) => s.addItem)
-  const token    = useAuthStore((s) => s.token)
+  const navigate    = useNavigate()
+  const addItem     = useCartStore((s) => s.addItem)
+  const isLoggedIn  = useAuthStore((s) => s.isLoggedIn)
 
   const handleAddToCart = async (e) => {
     e.stopPropagation()
-    if (!token) { navigate('/login'); return }
+    if (!isLoggedIn()) {
+      navigate('/login')
+      return
+    }
     try {
       await addItem(product.id, 1)
       ToastContext.addToast(`"${product.name}" added to cart`, 'success')
@@ -32,14 +35,16 @@ export default function ProductCard({ product }) {
       />
       <div className="card-body d-flex flex-column">
         <h6 className="card-title mb-1 fw-semibold">{product.name}</h6>
-        <p className="card-text text-muted small mb-2 flex-grow-1"
-          style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+        <p className="card-text text-muted small mb-2 flex-grow-1" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
           {product.description}
         </p>
         <div className="d-flex align-items-center justify-content-between mt-auto">
           <span className="fw-bold text-primary fs-6">₹{product.price.toLocaleString()}</span>
           {product.stock > 0 ? (
-            <button className="btn btn-primary btn-sm" onClick={handleAddToCart}>
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={handleAddToCart}
+            >
               <i className="bi bi-cart-plus me-1" />Add
             </button>
           ) : (

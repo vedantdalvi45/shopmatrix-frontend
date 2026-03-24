@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import * as cartService from '../services/cartService'
 
-export const useCartStore = create((set) => ({
+export const useCartStore = create((set, get) => ({
   items:   [],
   loading: false,
 
@@ -35,5 +35,7 @@ export const useCartStore = create((set) => ({
     set({ items: [] })
   },
 
-  reset: () => set({ items: [] }),
+  reset:     () => set({ items: [] }),
+  total:     () => get().items.reduce((s, i) => s + i.price * i.quantity, 0),
+  itemCount: () => get().items.reduce((s, i) => s + i.quantity, 0),
 }))
