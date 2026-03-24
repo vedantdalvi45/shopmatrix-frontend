@@ -1,0 +1,65 @@
+/* ── ShopMatrix custom overrides ── */
+
+:root {
+  --sm-brand: #4f62f8;
+  --sm-brand-hover: #3a43ed;
+}
+
+body {
+  background-color: #f8f9fb;
+}
+
+/* Navbar brand */
+.navbar-brand {
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+/* Product card hover lift */
+.product-card {
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  cursor: pointer;
+}
+.product-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1) !important;
+}
+
+/* Product image placeholder */
+.product-img {
+  height: 200px;
+  object-fit: cover;
+  background-color: #e9ecef;
+}
+
+/* Order status badges */
+.badge-PENDING   { background-color: #ffc107; color: #000; }
+.badge-SHIPPED   { background-color: #0dcaf0; color: #000; }
+.badge-DELIVERED { background-color: #198754; color: #fff; }
+
+/* Skeleton loader */
+.skeleton {
+  background: linear-gradient(90deg, #e9ecef 25%, #dee2e6 50%, #e9ecef 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+  border-radius: 4px;
+}
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+
+/* Sticky cart summary */
+.cart-sticky {
+  position: sticky;
+  top: 80px;
+}
+
+/* Page fade-in */
+.page-enter {
+  animation: fadeUp 0.25s ease both;
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
