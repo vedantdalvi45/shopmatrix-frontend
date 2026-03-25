@@ -1,118 +1,167 @@
-import { useEffect, useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { getProduct, getCategories } from '../services/productService'
-import { useCartStore } from '../store/cartStore'
-import { useAuthStore } from '../store/authStore'
-import { ToastContext } from '../components/layout/Layout'
-import Spinner from '../components/ui/Spinner'
+import React, { useState, useEffect } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useCartStore } from '../store/cartStore';
 
 export default function ProductDetailPage() {
-  const { id }      = useParams()
-  const navigate    = useNavigate()
-  const [product, setProduct]   = useState(null)
-  const [category, setCategory] = useState(null)
-  const [qty, setQty]           = useState(1)
-  const [loading, setLoading]   = useState(true)
-  const [adding, setAdding]     = useState(false)
-
-  const addItem    = useCartStore((s) => s.addItem)
-  const isLoggedIn = useAuthStore((s) => s.isLoggedIn)
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [product, setProduct] = useState(null);
+  const [qty, setQty] = useState(1);
+  const [popup, setPopup] = useState({ show: false, message: '', isError: false });
+  
+  const addToCart = useCartStore(s => s.addToCart);
 
   useEffect(() => {
-    setLoading(true)
-    getProduct(id)
-      .then(async ({ data }) => {
-        setProduct(data)
-        if (data.categoryId) {
-          const cats = await getCategories()
-          setCategory(cats.data.find((c) => c.id === data.categoryId) || null)
-        }
-      })
-      .catch(() => navigate('/404'))
-      .finally(() => setLoading(false))
-  }, [id])
+    fetch(`http://localhost:8080/products/${id}`)
+      .then(res => res.json())
+      .then(setProduct)
+      .catch(err => console.error("Fetch error:", err));
+  }, [id]);
 
-  const handleAddToCart = async () => {
-    if (!isLoggedIn()) { navigate('/login'); return }
-    setAdding(true)
-    try {
-      await addItem(product.id, qty)
-      ToastContext.addToast(`"${product.name}" added to cart`, 'success')
-    } catch {
-      ToastContext.addToast('Could not add to cart', 'danger')
-    } finally {
-      setAdding(false)
+  const showToast = (msg, error = false) => {
+    setPopup({ show: true, message: msg, isError: error });
+    setTimeout(() => setPopup(prev => ({ ...prev, show: false })), 3000);
+  };
+
+  const handleAction = async (redirectToCart = false) => {
+    const res = await addToCart(product.id, qty);
+    if (res.success) {
+      if (redirectToCart) navigate('/cart');
+      else showToast(res.message);
+    } else {
+      showToast(res.message, true);
     }
-  }
+  };
 
-  if (loading) return <Spinner fullPage />
+  if (!product) return (
+    <div className="d-flex justify-content-center align-items-center vh-100">
+      <div className="spinner-grow text-primary" role="status"></div>
+    </div>
+  );
 
   return (
-    <div className="page-enter">
-      <button className="btn btn-link ps-0 text-muted mb-3" onClick={() => navigate(-1)}>
-        <i className="bi bi-arrow-left me-1" />Back
-      </button>
-
-      <div className="row g-4">
-        <div className="col-md-5">
-          <img
-            src={product.imageUrl || 'https://placehold.co/500x400?text=No+Image'}
-            alt={product.name}
-            className="img-fluid rounded-3 shadow-sm w-100"
-            style={{ maxHeight: 380, objectFit: 'cover' }}
-            onError={(e) => { e.target.src = 'https://placehold.co/500x400?text=No+Image' }}
-          />
-        </div>
-        <div className="col-md-7">
-          {category && (
-            <span className="badge bg-primary-subtle text-primary mb-2">{category.name}</span>
-          )}
-          <h2 className="fw-bold mb-1">{product.name}</h2>
-          <p className="text-muted mb-3">{product.description}</p>
-
-          <h3 className="text-primary fw-bold mb-3">₹{product.price.toLocaleString()}</h3>
-
-          {product.stock > 0 ? (
-            <>
-              <div className="d-flex align-items-center gap-3 mb-4">
-                <label className="fw-semibold small">Qty:</label>
-                <div className="input-group" style={{ width: 130 }}>
-                  <button className="btn btn-outline-secondary" disabled={qty <= 1}
-                    onClick={() => setQty((q) => Math.max(1, q - 1))}>−</button>
-                  <span className="input-group-text px-3">{qty}</span>
-                  <button className="btn btn-outline-secondary" disabled={qty >= product.stock}
-                    onClick={() => setQty((q) => Math.min(product.stock, q + 1))}>+</button>
-                </div>
-                {product.stock < 10 && (
-                  <small className="text-warning">
-                    <i className="bi bi-exclamation-triangle me-1" />Only {product.stock} left
-                  </small>
-                )}
-              </div>
-              <div className="d-flex gap-2">
-                <button className="btn btn-primary px-4" onClick={handleAddToCart} disabled={adding}>
-                  {adding ? <Spinner /> : <><i className="bi bi-cart-plus me-2" />Add to Cart</>}
-                </button>
-                <button className="btn btn-outline-primary px-4" onClick={async () => {
-                  if (!isLoggedIn()) { navigate('/login'); return }
-                  await handleAddToCart()
-                  navigate('/cart')
-                }}>
-                  Buy Now
-                </button>
-              </div>
-            </>
-          ) : (
-            <span className="badge bg-secondary fs-6 px-3 py-2">Out of Stock</span>
-          )}
-
-          <hr className="my-4" />
-          <div className="d-flex gap-4 text-muted small">
-            <span><i className="bi bi-truck me-1" />Free shipping above ₹500</span>
-            <span><i className="bi bi-shield-check me-1" />Secure checkout</span>
+    <div className="container py-5 position-relative" style={{ background: '#f8fafc', minHeight: '100vh' }}>
+      
+      {/* PROFESSIONAL TOAST NOTIFICATION */}
+      <div className={`toast-container position-fixed top-0 end-0 p-3`} style={{ zIndex: 1100 }}>
+        <div className={`toast ${popup.show ? 'show' : 'hide'} align-items-center text-white ${popup.isError ? 'bg-danger' : 'bg-dark'} border-0 shadow-lg`}>
+          <div className="d-flex p-2">
+            <div className="toast-body fw-bold">
+              <i className={`bi ${popup.isError ? 'bi-x-circle-fill' : 'bi-check-circle-fill'} me-2`}></i>
+              {popup.message}
+            </div>
+            <button type="button" className="btn-close btn-close-white m-auto me-2" onClick={() => setPopup({ ...popup, show: false })}></button>
           </div>
         </div>
       </div>
+
+      <nav className="mb-4 small">
+        <Link to="/" className="text-decoration-none text-muted">Home</Link> / 
+        <Link to="/products" className="text-decoration-none text-muted mx-1">Products</Link> / 
+        <span className="text-primary fw-bold">{product.name}</span>
+      </nav>
+
+      <div className="row g-5">
+        {/* COLUMN 1: IMAGE GALLERY */}
+        <div className="col-lg-5">
+          <div className="card border-0 rounded-4 shadow-sm p-4 bg-white sticky-top" style={{ top: '100px' }}>
+            <img 
+              src={product.imageUrl} 
+              className="img-fluid mix-blend-multiply transition-zoom" 
+              style={{ maxHeight: '450px', objectFit: 'contain' }} 
+              alt={product.name} 
+            />
+          </div>
+        </div>
+
+        {/* COLUMN 2: PRODUCT INFO */}
+        <div className="col-lg-4">
+          <h1 className="fw-bolder text-dark mb-2 fs-2">{product.name}</h1>
+          <div className="d-flex align-items-center mb-3">
+            <div className="text-warning small me-2">
+              {[...Array(5)].map((_, i) => <i key={i} className={`bi bi-star${i < 4 ? '-fill' : '-half'}`}></i>)}
+            </div>
+            <span className="text-muted small border-start ps-2">1.2k+ Ratings</span>
+          </div>
+
+          <hr className="opacity-10" />
+
+          <div className="mb-4">
+            <div className="text-danger fw-bold small mb-1">Limited Time Deal</div>
+            <div className="d-flex align-items-baseline">
+              <span className="fs-1 fw-bold text-dark">₹{product.price.toLocaleString('en-IN')}</span>
+              <span className="text-muted text-decoration-line-through ms-3">₹{(product.price * 1.25).toLocaleString()}</span>
+            </div>
+            <p className="text-success small fw-bold mt-1">Inclusive of all taxes</p>
+          </div>
+
+          <div className="mb-4">
+            <h6 className="fw-bold mb-2">Description</h6>
+            <p className="text-secondary small lh-lg">{product.description}</p>
+          </div>
+
+          <div className="d-flex gap-4 border-top pt-4">
+            <div className="text-center">
+              <i className="bi bi-truck fs-4 text-primary"></i>
+              <p className="tiny-text mt-1 mb-0">Free Delivery</p>
+            </div>
+            <div className="col-divider"></div>
+            <div className="text-center">
+              <i className="bi bi-shield-check fs-4 text-primary"></i>
+              <p className="tiny-text mt-1 mb-0">Secure Transaction</p>
+            </div>
+          </div>
+        </div>
+
+        {/* COLUMN 3: BUY BOX (ALIBABA/AMAZON STYLE) */}
+        <div className="col-lg-3">
+          <div className="card border rounded-4 p-4 shadow-sm bg-white sticky-top" style={{ top: '100px', borderColor: '#e2e8f0' }}>
+            <h4 className="fw-bold mb-3">₹{product.price.toLocaleString('en-IN')}</h4>
+            <p className="text-success small mb-4">In stock. Ready to ship.</p>
+            
+            <div className="mb-4">
+              <label className="form-label small fw-bold text-muted">Select Quantity</label>
+              <select className="form-select bg-light border-0" value={qty} onChange={(e) => setQty(e.target.value)}>
+                {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </div>
+
+            <div className="d-grid gap-3">
+              <button 
+                onClick={() => handleAction(false)} 
+                className="btn btn-primary py-2 rounded-pill fw-bold shadow-sm action-btn add-to-cart"
+              >
+                Add to Cart
+              </button>
+              <button 
+                onClick={() => handleAction(true)} 
+                className="btn btn-warning py-2 rounded-pill fw-bold shadow-sm action-btn buy-now"
+              >
+                Buy Now
+              </button>
+            </div>
+
+            <div className="mt-4 small text-muted text-center border-top pt-3">
+              <i className="bi bi-lock-fill me-1"></i> 100% Secure Transaction
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <style>{`
+        .tiny-text { font-size: 0.65rem; font-weight: 700; color: #64748b; text-transform: uppercase; }
+        .col-divider { width: 1px; background: #e2e8f0; height: 40px; margin-top: 5px; }
+        .add-to-cart { background: #007185; border: none; }
+        .add-to-cart:hover { background: #005a6a; }
+        .buy-now { background: #ffa41c; border: none; color: #000; }
+        .buy-now:hover { background: #fa8900; }
+        .action-btn { transition: all 0.2s ease; font-size: 0.9rem; }
+        .action-btn:hover { transform: scale(1.02); }
+        .transition-zoom { transition: transform 0.5s ease; cursor: crosshair; }
+        .transition-zoom:hover { transform: scale(1.1); }
+        .toast { transition: opacity 0.4s ease, transform 0.4s ease; transform: translateX(0); }
+        .toast.hide { transform: translateX(100%); opacity: 0; }
+      `}</style>
     </div>
-  )
+  );
 }

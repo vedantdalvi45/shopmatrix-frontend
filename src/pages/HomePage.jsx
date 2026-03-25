@@ -1,174 +1,218 @@
-import { useEffect, useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
-import { getCategories, getProducts } from '../services/productService'
-import ProductCard from '../components/product/ProductCard'
-
-function SkeletonCard() {
-  return (
-    <div className="card border-0 shadow-sm h-100">
-      <div className="skeleton" style={{ height: 180 }} />
-      <div className="card-body">
-        <div className="skeleton mb-2" style={{ height: 16, width: '65%' }} />
-        <div className="skeleton mb-1" style={{ height: 13, width: '100%' }} />
-        <div className="skeleton mb-3" style={{ height: 13, width: '80%' }} />
-        <div className="d-flex justify-content-between">
-          <div className="skeleton" style={{ height: 22, width: 55 }} />
-          <div className="skeleton" style={{ height: 30, width: 65 }} />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-const FEATURES = [
-  { icon: 'bi-truck',                title: 'Free Shipping',    sub: 'On orders above ₹500'    },
-  { icon: 'bi-shield-check',         title: 'Secure Payments',  sub: 'JWT-secured checkout'    },
-  { icon: 'bi-arrow-counterclockwise', title: 'Easy Returns',   sub: '7-day return policy'     },
-  { icon: 'bi-headset',              title: '24/7 Support',     sub: 'Always here to help'     },
-]
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuthStore } from '../store/authStore';
 
 export default function HomePage() {
-  const [categories, setCategories]   = useState([])
-  const [featured, setFeatured]       = useState([])
-  const [loadingCats, setLoadingCats] = useState(true)
-  const [loadingProds, setLoadingProds] = useState(true)
-  const navigate = useNavigate()
+  // 1. UPDATED: Get 'roles' to differentiate Admin vs Customer
+  const { isLoggedIn, username, roles } = useAuthStore();
+  const [categories, setCategories] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Helper to check admin status reactively
+  const isAdmin = Array.isArray(roles) && roles.some(r => r === 'ADMIN' || r === 'ROLE_ADMIN');
 
   useEffect(() => {
-    getCategories()
-      .then(({ data }) => setCategories(data))
-      .catch(() => {})
-      .finally(() => setLoadingCats(false))
+    Promise.all([
+      fetch('http://localhost:8080/categories').then(res => res.ok ? res.json() : []),
+      fetch('http://localhost:8080/products').then(res => res.ok ? res.json() : [])
+    ])
+      .then(([categoriesData, productsData]) => {
+        setCategories(categoriesData);
+        setProducts(productsData);
+        setLoading(false);
+      })
+      .catch(err => {
+        console.error("Error fetching data:", err);
+        setLoading(false);
+      });
+  }, []);
 
-    getProducts()
-      .then(({ data }) => setFeatured(data.slice(0, 4)))
-      .catch(() => {})
-      .finally(() => setLoadingProds(false))
-  }, [])
+  const handleImageError = (e) => {
+    e.target.onerror = null;
+    e.target.src = 'https://placehold.co/400x400/f8f9fa/a3a3a3?text=No+Image';
+  };
 
-  return (
-    <div className="page-enter">
-
-      {/* ── Hero ───────────────────────────────────────────────── */}
-      <div className="rounded-4 bg-primary text-white px-4 px-md-5 py-5 mb-5 position-relative overflow-hidden">
-        {/* decorative circles */}
-        <div
-          className="position-absolute rounded-circle bg-white bg-opacity-10"
-          style={{ width: 260, height: 260, top: -80, right: -60 }}
-        />
-        <div
-          className="position-absolute rounded-circle bg-white bg-opacity-10"
-          style={{ width: 140, height: 140, bottom: -50, right: 100 }}
-        />
-
-        <div className="position-relative" style={{ maxWidth: 520 }}>
-          <span className="badge bg-white text-primary mb-3 px-3 py-2 small fw-semibold">
-            🛍️ New arrivals every week
-          </span>
-          <h1 className="display-5 fw-bold mb-3 lh-sm">
-            Shop Smarter<br />with ShopMatrix
-          </h1>
-          <p className="opacity-75 mb-4 fs-6">
-            Discover thousands of products across all categories — delivered fast, priced right.
-          </p>
-          <div className="d-flex gap-2 flex-wrap">
-            <button
-              className="btn btn-light fw-semibold px-4 py-2"
-              onClick={() => navigate('/products')}
-            >
-              Shop Now <i className="bi bi-arrow-right ms-1" />
-            </button>
-            <button
-              className="btn btn-outline-light px-4 py-2"
-              onClick={() => navigate('/register')}
-            >
-              Create Account
-            </button>
-          </div>
+  if (loading) {
+    return (
+      <div className="min-vh-100 d-flex justify-content-center align-items-center" style={{ background: '#f8fafc' }}>
+        <div className="spinner-border text-primary" role="status">
+          <span className="visually-hidden">Loading...</span>
         </div>
       </div>
+    );
+  }
 
-      {/* ── Categories ─────────────────────────────────────────── */}
-      <div className="d-flex align-items-center justify-content-between mb-3">
-        <h5 className="fw-bold mb-0">Shop by Category</h5>
-        <Link to="/products" className="small text-primary text-decoration-none">
-          View all <i className="bi bi-arrow-right" />
-        </Link>
-      </div>
+  const dealsProducts = products.slice(0, 5);
+  const homeOutdoorProducts = products.slice(5, 13);
 
-      <div className="row g-3 mb-5">
-        {loadingCats
-          ? Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="col-6 col-md-3">
-                <div className="card border-0 shadow-sm p-3">
-                  <div className="skeleton mx-auto mb-2" style={{ height: 56, width: 80 }} />
-                  <div className="skeleton mx-auto" style={{ height: 14, width: '60%' }} />
+  return (
+    <div
+      style={{
+        background: 'linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%)',
+        minHeight: '100vh',
+        padding: '32px 0',
+        fontFamily: 'Inter, system-ui, sans-serif'
+      }}
+    >
+      <div className="container-xl">
+
+        {/* HERO SECTION */}
+        <div className="card border-0 rounded-4 mb-5 overflow-hidden glass-card">
+          <div className="row g-0">
+
+            {/* Sidebar */}
+            <div className="col-lg-2 py-3 border-end border-light d-none d-lg-block">
+              <ul className="list-unstyled mb-0 px-2 small">
+                {categories.slice(0, 8).map(category => (
+                  <li key={category.id}>
+                    <Link
+                      to={`/category/${category.id}`}
+                      className="category-link d-flex justify-content-between align-items-center px-3 py-2 rounded-3 text-dark text-decoration-none"
+                    >
+                      <span className="text-truncate">{category.name}</span>
+                      <i className="bi bi-chevron-right small opacity-50 ms-2"></i>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Hero Banner */}
+            <div className="col-lg-7 p-3">
+              <div className="hero-banner p-5 rounded-4 d-flex align-items-center h-100 shadow-sm">
+                <div>
+                  <h2 className="fw-bold text-white mb-3">Latest Electronic Collection</h2>
+                  <p className="text-white-50 mb-4 fs-6">
+                    Discover the newest gadgets at unbeatable prices.
+                  </p>
+                  <Link to="/products" className="btn btn-light rounded-pill px-4 py-2 fw-medium shadow-sm">
+                    Shop Now
+                  </Link>
                 </div>
               </div>
-            ))
-          : categories.length === 0
-          ? <p className="text-muted small">No categories available.</p>
-          : categories.map((cat) => (
-              <div key={cat.id} className="col-6 col-md-3">
-                <div
-                  className="card border-0 shadow-sm text-center p-3 product-card h-100"
-                  onClick={() => navigate(`/products?category=${cat.id}`)}
-                >
-                  <img
-                    src={cat.imageUrl || 'https://placehold.co/100x70?text=Cat'}
-                    alt={cat.name}
-                    className="mx-auto mb-2 rounded"
-                    style={{ height: 56, width: 'auto', objectFit: 'contain' }}
-                    onError={(e) => { e.target.src = 'https://placehold.co/100x70?text=Cat' }}
-                  />
-                  <div className="fw-semibold small">{cat.name}</div>
-                  {cat.description && (
-                    <div className="text-muted mt-1" style={{ fontSize: '0.72rem' }}>
-                      {cat.description}
+            </div>
+
+            {/* Right Panel */}
+            <div className="col-lg-3 p-3">
+              <div className="p-4 rounded-4 dark-card text-white h-100 d-flex flex-column shadow-sm">
+                {isLoggedIn ? (
+                  <>
+                    <h5 className="fw-bold mb-3">Welcome, {username}!</h5>
+                    <p className="small text-white-50 mb-4">
+                      {isAdmin ? "Administrator Access Enabled." : "Track your recent orders and explore new deals."}
+                    </p>
+                    <Link 
+                      to={isAdmin ? "/admin/products" : "/orders"} 
+                      className={`btn ${isAdmin ? 'btn-warning' : 'btn-primary'} rounded-pill mt-auto fw-medium`}
+                    >
+                      {isAdmin ? "Admin Dashboard" : "My Orders"}
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <h5 className="fw-bold mb-3">Join ShopMatrix</h5>
+                    <p className="small text-white-50 mb-4">Sign up for exclusive deals and fast checkout.</p>
+                    <div className="mt-auto d-flex flex-column gap-2">
+                      <Link to="/register" className="btn btn-primary rounded-pill fw-medium">
+                        Register
+                      </Link>
+                      <Link to="/login" className="btn btn-outline-light rounded-pill fw-medium">
+                        Login
+                      </Link>
                     </div>
-                  )}
+                  </>
+                )}
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        {/* DEALS SECTION */}
+        {dealsProducts.length > 0 && (
+          <div className="mb-5">
+            <h5 className="fw-bold mb-3 text-dark">🔥 Deals for you</h5>
+            <div className="card border-0 rounded-4 glass-card p-4 d-flex flex-row overflow-auto hide-scrollbar gap-3">
+              {dealsProducts.map(product => (
+                <div key={product.id} className="product-card text-center flex-shrink-0 bg-white p-3 shadow-sm border" style={{ width: '200px' }}>
+                  <Link to={`/products/${product.id}`} className="text-decoration-none d-flex flex-column h-100">
+                    <div className="d-flex align-items-center justify-content-center mb-3" style={{ height: '120px' }}>
+                      <img
+                        src={product.imageUrl}
+                        onError={handleImageError}
+                        alt={product.name}
+                        className="img-fluid product-img mix-blend-multiply"
+                      />
+                    </div>
+                    <h6 className="text-dark small text-truncate mb-2 fw-medium">{product.name}</h6>
+                    <div className="mt-auto">
+                      <span className="badge discount-badge shadow-sm">-25%</span>
+                    </div>
+                  </Link>
                 </div>
-              </div>
-            ))
-        }
-      </div>
-
-      {/* ── Featured Products ──────────────────────────────────── */}
-      <div className="d-flex align-items-center justify-content-between mb-3">
-        <h5 className="fw-bold mb-0">Featured Products</h5>
-        <Link to="/products" className="small text-primary text-decoration-none">
-          View all <i className="bi bi-arrow-right" />
-        </Link>
-      </div>
-
-      <div className="row g-3 mb-5">
-        {loadingProds
-          ? Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="col-6 col-md-3"><SkeletonCard /></div>
-            ))
-          : featured.length === 0
-          ? <p className="text-muted small">No products yet.</p>
-          : featured.map((p) => (
-              <div key={p.id} className="col-6 col-md-3">
-                <ProductCard product={p} />
-              </div>
-            ))
-        }
-      </div>
-
-      {/* ── Features strip ─────────────────────────────────────── */}
-      <div className="row g-3">
-        {FEATURES.map(({ icon, title, sub }) => (
-          <div key={title} className="col-6 col-md-3">
-            <div className="card border-0 bg-light h-100 p-3 text-center">
-              <i className={`bi ${icon} fs-2 text-primary mb-2`} />
-              <div className="fw-semibold small">{title}</div>
-              <div className="text-muted" style={{ fontSize: '0.75rem' }}>{sub}</div>
+              ))}
             </div>
           </div>
-        ))}
+        )}
+
+        {/* HOME PRODUCTS SECTION */}
+        {homeOutdoorProducts.length > 0 && (
+          <div>
+            <h5 className="fw-bold mb-3 text-dark">🏡 Home & Outdoor</h5>
+            <div className="card border-0 rounded-4 glass-card p-4">
+              <div className="row g-4">
+                {homeOutdoorProducts.map(product => (
+                  <div key={product.id} className="col-12 col-sm-6 col-md-4 col-lg-3">
+                    <div className="product-card p-3 h-100 bg-white shadow-sm border">
+                      <Link to={`/products/${product.id}`} className="text-decoration-none d-flex flex-column h-100">
+                        <div className="d-flex align-items-center justify-content-center mb-3" style={{ height: '150px' }}>
+                          <img
+                            src={product.imageUrl}
+                            onError={handleImageError}
+                            alt={product.name}
+                            className="img-fluid product-img mix-blend-multiply"
+                          />
+                        </div>
+                        <h6 className="text-dark mb-2 fw-medium" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                          {product.name}
+                        </h6>
+                        <div className="fw-bold text-primary fs-5 mt-auto">
+                          ₹{Math.floor(product.price).toLocaleString('en-IN')}
+                        </div>
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
       </div>
 
+      <style>{`
+        .glass-card {
+          background: rgba(255, 255, 255, 0.65);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          border: 1px solid rgba(255, 255, 255, 0.4) !important;
+          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
+        }
+        .hero-banner { background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%); }
+        .dark-card { background: linear-gradient(135deg, #111827 0%, #1f2937 100%); border: 1px solid rgba(255,255,255,0.1); }
+        .category-link { transition: all 0.2s ease; }
+        .category-link:hover { background: rgba(255, 255, 255, 0.9); transform: translateX(4px); color: #4f46e5 !important; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .product-card { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border-radius: 16px; border-color: rgba(0,0,0,0.05) !important; }
+        .product-card:hover { transform: translateY(-6px); box-shadow: 0 14px 28px rgba(0,0,0,0.08) !important; border-color: rgba(79, 70, 229, 0.3) !important; }
+        .product-img { max-height: 100%; object-fit: contain; transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .product-card:hover .product-img { transform: scale(1.08); }
+        .discount-badge { background: linear-gradient(135deg, #ff4d4f, #ff7875); color: white; padding: 6px 14px; border-radius: 20px; font-weight: 600; }
+        .btn { transition: all 0.2s ease; }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.15); }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      `}</style>
     </div>
-  )
+  );
 }

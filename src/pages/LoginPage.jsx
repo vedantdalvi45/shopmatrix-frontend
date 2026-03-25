@@ -1,155 +1,69 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { login } from '../services/authService'
-import { useAuthStore } from '../store/authStore'
-import { useCartStore } from '../store/cartStore'
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuthStore } from '../store/authStore';
 
 export default function LoginPage() {
-  const [form, setForm]       = useState({ username: '', password: '' })
-  const [error, setError]     = useState('')
-  const [loading, setLoading] = useState(false)
-  const [showPass, setShowPass] = useState(false)
-
-  const authLogin = useAuthStore((s) => s.login)
-  const fetchCart = useCartStore((s) => s.fetchCart)
-  const navigate  = useNavigate()
-
-  const set = (field) => (e) =>
-    setForm((f) => ({ ...f, [field]: e.target.value }))
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const login = useAuthStore((state) => state.login);
+  const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
-    setLoading(true)
-    setError('')
+    e.preventDefault();
     try {
-      const { data } = await login(form)
-      authLogin(data.token, data.username, data.roles)
-      await fetchCart()
-      navigate('/')
+      const res = await fetch('http://localhost:8080/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        
+        // Match your backend: data.roles (array) or data.role (string)
+        const userRoles = data.roles || (data.role ? [data.role] : []);
+        
+        // Save to persisted store
+        login(data.token, data.username, userRoles);
+        
+        // Redirect based on role
+        if (userRoles.some(r => r.includes('ADMIN'))) {
+          navigate('/admin/products');
+        } else {
+          navigate('/');
+        }
+      } else {
+        alert("Invalid Username or Password");
+      }
     } catch (err) {
-      setError(
-        err.response?.data?.message || 'Invalid username or password. Please try again.'
-      )
-    } finally {
-      setLoading(false)
+      console.error("Login Error:", err);
     }
-  }
+  };
 
   return (
-    <div
-      className="d-flex justify-content-center align-items-center page-enter"
-      style={{ minHeight: '82vh' }}
-    >
-      <div className="w-100" style={{ maxWidth: 420 }}>
-
-        {/* Card */}
-        <div className="card border-0 shadow p-4 p-md-5">
-
-          {/* Header */}
-          <div className="text-center mb-4">
-            <div
-              className="rounded-circle bg-primary bg-opacity-10 d-inline-flex
-                          align-items-center justify-content-center mb-3"
-              style={{ width: 60, height: 60 }}
-            >
-              <i className="bi bi-bag-heart-fill text-primary fs-4" />
-            </div>
-            <h4 className="fw-bold mb-1">Welcome back</h4>
-            <p className="text-muted small mb-0">Sign in to your ShopMatrix account</p>
-          </div>
-
-          {/* Error alert */}
-          {error && (
-            <div className="alert alert-danger d-flex align-items-center gap-2 py-2 small mb-3">
-              <i className="bi bi-exclamation-circle-fill flex-shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} noValidate>
-            <div className="mb-3">
-              <label className="form-label small fw-semibold">Username</label>
-              <div className="input-group">
-                <span className="input-group-text bg-light border-end-0">
-                  <i className="bi bi-person text-muted" />
-                </span>
-                <input
-                  type="text"
-                  className="form-control border-start-0 bg-light"
-                  placeholder="your_username"
-                  required
-                  autoFocus
-                  value={form.username}
-                  onChange={set('username')}
-                />
+    <div className="container py-5 mt-5">
+      <div className="row justify-content-center">
+        <div className="col-md-4">
+          <div className="card border-0 shadow-lg rounded-4 p-4">
+            <h3 className="fw-bold mb-4 text-center">Login</h3>
+            <form onSubmit={handleSubmit}>
+              <div className="mb-3">
+                <label className="form-label small fw-bold">Username</label>
+                <input type="text" className="form-control rounded-pill" 
+                  value={username} onChange={(e) => setUsername(e.target.value)} required />
               </div>
-            </div>
-
-            <div className="mb-4">
-              <label className="form-label small fw-semibold">Password</label>
-              <div className="input-group">
-                <span className="input-group-text bg-light border-end-0">
-                  <i className="bi bi-lock text-muted" />
-                </span>
-                <input
-                  type={showPass ? 'text' : 'password'}
-                  className="form-control border-start-0 border-end-0 bg-light"
-                  placeholder="••••••••"
-                  required
-                  value={form.password}
-                  onChange={set('password')}
-                />
-                <button
-                  type="button"
-                  className="input-group-text bg-light border-start-0"
-                  onClick={() => setShowPass((v) => !v)}
-                  tabIndex={-1}
-                >
-                  <i className={`bi ${showPass ? 'bi-eye-slash' : 'bi-eye'} text-muted`} />
-                </button>
+              <div className="mb-4">
+                <label className="form-label small fw-bold">Password</label>
+                <input type="password" className="form-control rounded-pill" 
+                  value={password} onChange={(e) => setPassword(e.target.value)} required />
               </div>
-            </div>
-
-            <button
-              type="submit"
-              className="btn btn-primary w-100 py-2 fw-semibold"
-              disabled={loading}
-            >
-              {loading ? (
-                <>
-                  <span className="spinner-border spinner-border-sm me-2" role="status" />
-                  Signing in…
-                </>
-              ) : (
-                <><i className="bi bi-box-arrow-in-right me-2" />Sign In</>
-              )}
-            </button>
-          </form>
-
-          <div className="d-flex align-items-center my-3">
-            <hr className="flex-grow-1" />
-            <small className="text-muted mx-2">or</small>
-            <hr className="flex-grow-1" />
+              <button type="submit" className="btn btn-primary w-100 rounded-pill py-2 fw-bold">
+                Sign In
+              </button>
+            </form>
           </div>
-
-          <p className="text-center small text-muted mb-0">
-            Don't have an account?{' '}
-            <Link to="/register" className="text-primary fw-semibold text-decoration-none">
-              Create one
-            </Link>
-          </p>
         </div>
-
-        {/* Demo credentials hint */}
-        <div className="text-center mt-3">
-          <small className="text-muted">
-            Default admin — <code className="text-secondary">admin</code> /{' '}
-            <code className="text-secondary">admin123</code>
-          </small>
-        </div>
-
       </div>
     </div>
-  )
+  );
 }

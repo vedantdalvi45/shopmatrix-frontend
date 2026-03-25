@@ -1,97 +1,57 @@
-import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { useAuthStore } from '../../store/authStore'
-import { useCartStore } from '../../store/cartStore'
+import { Link, NavLink } from 'react-router-dom';
+import { useAuthStore } from '../../store/authStore';
 
 export default function Navbar() {
-  const { isLoggedIn, isAdmin, logout, username } = useAuthStore()
-  const itemCount = useCartStore((s) => s.itemCount())
-  const navigate  = useNavigate()
+  const token = useAuthStore((state) => state.token);
+  const username = useAuthStore((state) => state.username);
+  const getIsAdmin = useAuthStore((state) => state.getIsAdmin);
+  const logout = useAuthStore((state) => state.logout);
 
-  const handleLogout = () => {
-    logout()
-    useCartStore.getState().reset()
-    navigate('/login')
-  }
+  const isLoggedIn = !!token;
+  const isAdmin = getIsAdmin(); // Uses the Master Key logic
 
   return (
-    <nav className="navbar navbar-expand-lg bg-white border-bottom shadow-sm sticky-top">
+    <nav className="navbar navbar-expand-lg bg-white border-bottom shadow-sm sticky-top py-2">
       <div className="container">
-        <Link className="navbar-brand fw-bold fs-5 text-primary" to="/">
-          <i className="bi bi-bag-heart-fill me-2" />
-          ShopMatrix
-        </Link>
+        <Link className="navbar-brand fw-bold text-primary" to="/">ShopMatrix</Link>
 
-        <button className="navbar-toggler" type="button"
-          data-bs-toggle="collapse" data-bs-target="#mainNav">
-          <span className="navbar-toggler-icon" />
-        </button>
-
-        <div className="collapse navbar-collapse" id="mainNav">
-          <ul className="navbar-nav me-auto gap-1">
-            <li className="nav-item">
-              <NavLink className="nav-link" to="/products">Products</NavLink>
-            </li>
-            {isLoggedIn() && (
+        <div className="collapse navbar-collapse">
+          <ul className="navbar-nav me-auto">
+            <li className="nav-item"><NavLink className="nav-link" to="/products">Products</NavLink></li>
+            
+            {/* 🛡️ THIS LINK SHOULD NOW APPEAR */}
+            {isAdmin && (
               <li className="nav-item">
-                <NavLink className="nav-link" to="/orders">My Orders</NavLink>
+                <Link className="nav-link text-danger fw-bold" to="/admin/products">
+                  <i className="bi bi-shield-lock me-1"></i> Admin Panel
+                </Link>
               </li>
             )}
-            {isAdmin() && (
-              <li className="nav-item dropdown">
-                <a className="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
-                  Admin
-                </a>
-                <ul className="dropdown-menu shadow-sm">
-                  <li><Link className="dropdown-item" to="/admin/products">
-                    <i className="bi bi-box-seam me-2 text-muted" />Products
-                  </Link></li>
-                  <li><Link className="dropdown-item" to="/admin/categories">
-                    <i className="bi bi-tags me-2 text-muted" />Categories
-                  </Link></li>
-                  <li><Link className="dropdown-item" to="/admin/orders">
-                    <i className="bi bi-receipt me-2 text-muted" />Orders
-                  </Link></li>
-                </ul>
-              </li>
+
+            {isLoggedIn && !isAdmin && (
+              <li className="nav-item"><NavLink className="nav-link" to="/orders">My Orders</NavLink></li>
             )}
           </ul>
 
-          <div className="d-flex align-items-center gap-2">
-            {isLoggedIn() ? (
-              <>
-                <Link to="/cart" className="btn btn-outline-primary position-relative">
-                  <i className="bi bi-cart3" />
-                  {itemCount > 0 && (
-                    <span className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-                      {itemCount}
-                    </span>
-                  )}
-                </Link>
-                <div className="dropdown">
-                  <button className="btn btn-outline-secondary dropdown-toggle"
-                    data-bs-toggle="dropdown">
-                    <i className="bi bi-person-circle me-1" />{username}
-                  </button>
-                  <ul className="dropdown-menu dropdown-menu-end shadow-sm">
-                    <li><Link className="dropdown-item" to="/profile">
-                      <i className="bi bi-person me-2 text-muted" />Profile
-                    </Link></li>
-                    <li><hr className="dropdown-divider" /></li>
-                    <li><button className="dropdown-item text-danger" onClick={handleLogout}>
-                      <i className="bi bi-box-arrow-right me-2" />Logout
-                    </button></li>
-                  </ul>
-                </div>
-              </>
+          <div className="d-flex align-items-center">
+            {isLoggedIn ? (
+              <div className="dropdown">
+                <button className="btn btn-outline-dark dropdown-toggle rounded-pill px-3" data-bs-toggle="dropdown">
+                  {username}
+                </button>
+                <ul className="dropdown-menu dropdown-menu-end shadow border-0">
+                  {isAdmin && <li className="dropdown-header text-danger fw-bold">ADMIN ACCESS</li>}
+                  <li><Link className="dropdown-item" to="/profile">Profile</Link></li>
+                  <li><hr className="dropdown-divider" /></li>
+                  <li><button className="dropdown-item text-danger" onClick={() => logout()}>Logout</button></li>
+                </ul>
+              </div>
             ) : (
-              <>
-                <Link to="/login"    className="btn btn-outline-primary btn-sm">Login</Link>
-                <Link to="/register" className="btn btn-primary btn-sm">Register</Link>
-              </>
+              <Link to="/login" className="btn btn-primary rounded-pill px-4">Login</Link>
             )}
           </div>
         </div>
       </div>
     </nav>
-  )
+  );
 }
